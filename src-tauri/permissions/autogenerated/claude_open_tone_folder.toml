@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-claude-open-tone-folder"
+description = "Enables the claude_open_tone_folder command without any pre-configured scope."
+commands.allow = ["claude_open_tone_folder"]
+
+[[permission]]
+identifier = "deny-claude-open-tone-folder"
+description = "Denies the claude_open_tone_folder command without any pre-configured scope."
+commands.deny = ["claude_open_tone_folder"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-onedrive-folders"
+description = "Enables the onedrive_folders command without any pre-configured scope."
+commands.allow = ["onedrive_folders"]
+
+[[permission]]
+identifier = "deny-onedrive-folders"
+description = "Denies the onedrive_folders command without any pre-configured scope."
+commands.deny = ["onedrive_folders"]

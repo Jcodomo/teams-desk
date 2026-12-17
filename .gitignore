@@ -1,0 +1,4 @@
+src-tauri/target/
+*.exe
+app-icon.png
+run.log

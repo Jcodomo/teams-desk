@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cloud-file"
+description = "Enables the cloud_file command without any pre-configured scope."
+commands.allow = ["cloud_file"]
+
+[[permission]]
+identifier = "deny-cloud-file"
+description = "Denies the cloud_file command without any pre-configured scope."
+commands.deny = ["cloud_file"]

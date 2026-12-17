@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-attach-arm"
+description = "Enables the attach_arm command without any pre-configured scope."
+commands.allow = ["attach_arm"]
+
+[[permission]]
+identifier = "deny-attach-arm"
+description = "Denies the attach_arm command without any pre-configured scope."
+commands.deny = ["attach_arm"]

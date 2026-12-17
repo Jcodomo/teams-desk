@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tabs</title>
+<style>
+  :root { color-scheme: dark; --bg: #1f1f1f; --tab: #1f1f1f; --on: #292929; --line: #333333; --txt: #ffffff; --dim: #adadad; --blue: #7f85f5; }
+  /* Teams' own colors (new Teams, dark): title bar #1f1f1f, panes #292929, brand #7f85f5. Light: #ebebeb / #ffffff / #5b5fc7. */
+  @media (prefers-color-scheme: light) { :root { color-scheme: light; --bg: #ebebeb; --tab: #ebebeb; --on: #ffffff; --line: #d1d1d1; --txt: #242424; --dim: #616161; --blue: #5b5fc7; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 36px; background: var(--bg); color: var(--txt); font: 12px "Segoe UI", "Segoe UI Web (West European)", -apple-system, sans-serif; overflow: hidden; user-select: none; }
+  #bar { display: flex; align-items: stretch; height: 36px; padding: 4px 6px 0; gap: 3px; border-bottom: 1px solid var(--line); }
+  #tabs { display: flex; gap: 3px; min-width: 0; flex: 1; overflow: hidden; }
+  .tab { display: flex; align-items: center; gap: 6px; min-width: 60px; max-width: 220px; flex: 0 1 220px; padding: 0 6px 0 10px; background: var(--tab); border: 1px solid var(--line); border-bottom: 0; border-radius: 7px 7px 0 0; cursor: default; }
+  .tab.on { background: var(--on); border-color: var(--line); box-shadow: inset 0 2px 0 var(--blue); }
+  .tab .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .tab .x { width: 18px; height: 18px; border: 0; border-radius: 4px; background: none; color: var(--dim); font-size: 14px; line-height: 1; cursor: pointer; }
+  .tab .x:hover { background: var(--line); color: var(--txt); }
+  button.b { border: 0; background: none; color: var(--dim); height: 28px; min-width: 28px; padding: 0 8px; border-radius: 6px; font: inherit; cursor: pointer; }
+  button.b:hover, button.b[aria-expanded="true"] { background: var(--on); color: var(--txt); }
+  #menu { position: fixed; display: none; }
+  button.ic { min-width: 30px; padding: 0 6px; font-size: 14px; opacity: .8; }
+  button.ic:hover { opacity: 1; }
+  #claude { color: var(--blue); } #theme { display: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="tabs" role="tablist"></div>
+  <button class="b" id="plus" title="New tab" aria-haspopup="menu" aria-expanded="false">+</button>
+  <button class="b ic" id="claude" title="Claude (Ctrl+Shift+Space)">&#10022;</button>
+  <button class="b ic" id="theme" title="Theme: click to switch Light / Dark / OLED (right-click to pick)"></button>
+  <button class="b" id="more" title="App options" aria-haspopup="menu" aria-expanded="false">Instances &#9662;</button>
+</div>
+<script>
+  // Dropdowns are native menus: an HTML dropdown would be clipped to this 36px strip.
+  const T = window.__TAURI__;
+  const rawInvoke = T.core.invoke;
+  const dlog = (m) => rawInvoke('debug_log', { msg: 'tabbar: ' + m }).catch(() => {});
+  const invoke = (cmd, args) => rawInvoke(cmd, args).catch((e) => { dlog(cmd + ' failed: ' + e); throw e; });
+  window.addEventListener('error', (e) => dlog('error: ' + e.message));
+  window.addEventListener('unhandledrejection', (e) => dlog('rejection: ' + (e.reason && (e.reason.message || e.reason))));
+  const tabsEl = document.getElementById('tabs');
+
+  function render(v) {
+    tabsEl.replaceChildren(...v.tabs.map((t, i) => {
+      const d = document.createElement('div');
+      d.className = 'tab' + (t.label === v.active ? ' on' : ');
+      d.setAttribute('role', 'tab');
+      d.title = t.title + '\n' + t.url;
+      const s = document.createElement('span'); s.className = 't'; s.textContent = t.title; d.append(s);
+      if (i > 0) {
+        const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.title = 'Close tab';
+        x.onclick = (e) => { e.stopPropagation(); invoke('tab_close', { label: t.label }); };
+        d.append(x);
+      }
+      d.onmousedown = (e) => { if (e.button === 1 && i > 0) { e.preventDefault(); invoke('tab_close', { label: t.label }); } };
+      d.onclick = () => invoke('tab_select', { label: t.label });
+      d.oncontextmenu = (e) => {
+        e.preventDefault();
+        const items = [{ text: 'Duplicate tab', action: () => invoke('tab_duplicate', { label: t.label }) }];
+        if (i > 0) items.push({ text: 'Close tab', action: () => invoke('tab_close', { label: t.label }) });
+        popup(d, items);
+      };
+      return d;
+    }));
+  }
+
+  async function popup(btn, items) {
+    const { Menu, MenuItem, CheckMenuItem } = T.menu;
+    const built = await Promise.all(items.map((it) => it.checked === undefined
+      ? MenuItem.new({ text: it.text, action: it.action })
+      : CheckMenuItem.new({ text: it.text, checked: it.checked, action: it.action })));
+    const menu = await Menu.new({ items: built });
+    const r = btn.getBoundingClientRect();
+    btn.setAttribute('aria-expanded', 'true');
+    await menu.popup(new T.dpi.LogicalPosition(r.left, r.bottom));
+    btn.setAttribute('aria-expanded', 'false');
+  }
+
+  // + brings back a tab that closed for inactivity (same place, same page); otherwise it
+  // offers new tabs. Right-click + always shows the menu.
+  const plusMenu = (btn) => popup(btn, [
+    { text: 'New Outlook tab', action: () => invoke('tab_new', { what: 'outlook' }) },
+    { text: 'Open OneDrive', action: () => invoke('tab_new', { what: 'onedrive' }) },
+  ]);
+  const plus = document.getElementById('plus');
+  plus.onclick = async (e) => {
+    const btn = e.currentTarget;
+    let reopened = false;
+    try { reopened = await invoke('tab_reopen'); } catch (_) {}
+    dlog('plus clicked, reopened=' + reopened);
+    if (!reopened) plusMenu(btn).catch((err) => dlog('menu failed: ' + err));
+  };
+  plus.oncontextmenu = (e) => { e.preventDefault(); plusMenu(e.currentTarget); };
+  document.getElementById('more').onclick = async (e) => {
+    const btn = e.currentTarget; // currentTarget is null once the handler awaits
+    const mode = await invoke('instance_mode_get');
+    popup(btn, [
+      { text: 'Only one instance (limited to one window)', checked: mode === 'one', action: () => invoke('instance_mode_set', { mode: 'one' }) },
+      { text: 'Allow multiple instances', checked: mode === 'multiple', action: () => invoke('instance_mode_set', { mode: 'multiple' }) },
+      { text: 'Takes effect next time Outlook starts', action: () => {} },
+    ]);
+  };
+
+  // Theme switch: Light -> Dark -> OLED. Every Outlook tab follows it.
+  const THEMES = [['light', '☀', 'Light'], ['dark', '☾', 'Dark'], ['oled', '●', 'OLED (pure black)']];
+  const themeBtn = document.getElementById('theme');
+  let theme = 'dark';
+  const showTheme = (m) => { theme = m; const t = THEMES.find((x) => x[0] === m) || THEMES[1]; themeBtn.textContent = t[1]; themeBtn.title = 'Theme: ' + t[2] + ' (click to switch, right-click to pick)'; };
+  invoke('theme_get').then(showTheme).catch(() => showTheme('dark'));
+  themeBtn.onclick = () => { const i = THEMES.findIndex((x) => x[0] === theme); const next = THEMES[(i + 1) % THEMES.length][0]; showTheme(next); invoke('theme_set', { mode: next }); };
+  themeBtn.oncontextmenu = (e) => { e.preventDefault(); popup(e.currentTarget, THEMES.map(([m, , label]) => ({ text: label, checked: m === theme, action: () => { showTheme(m); invoke('theme_set', { mode: m }); } }))); };
+  T.event.listen('theme', (e) => showTheme(e.payload));
+  document.getElementById('claude').onclick = () => invoke('claude_toggle');
+
+  function paint(v) {
+    render(v);
+    const last = v.closed[v.closed.length - 1];
+    plus.title = last ? 'Reopen ' + last.title + ' (right-click for more)' : 'New tab (Outlook, OneDrive)';
+  }
+  const sync = () => invoke('tabs_get').then(paint).catch((err) => { tabsEl.textContent = 'Tabs error: ' + err; });
+  T.event.listen('tabs-changed', (e) => paint(e.payload));
+  sync();
+  // Safety net in case an update event is missed.
+  setInterval(sync, 3000);
+</script>
+</body>
+</html>

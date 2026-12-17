@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-claude-toggle"
+description = "Enables the claude_toggle command without any pre-configured scope."
+commands.allow = ["claude_toggle"]
+
+[[permission]]
+identifier = "deny-claude-toggle"
+description = "Denies the claude_toggle command without any pre-configured scope."
+commands.deny = ["claude_toggle"]

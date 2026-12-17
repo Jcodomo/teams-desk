@@ -1,0 +1,7 @@
+{
+  "identifier": "onedrive-remote",
+  "description": "Lets the work OneDrive page upload queued attachments and report its folders",
+  "remote": { "urls": ["https://*.sharepoint.com/*"] },
+  "permissions": ["core:default", "allow-cloud-next", "allow-cloud-file", "allow-cloud-result", "allow-cloud-folders-set", "allow-debug-log"],
+  "windows": ["main"]
+}
