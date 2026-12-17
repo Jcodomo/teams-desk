@@ -105,7 +105,17 @@ pub fn layout(window: &Window) {
             // Inactive tabs stay alive off-screen: WebView2 can stay blank after hide/show.
             let x = if label == active { 0.0 } else { -20000.0 };
             let _ = wv.set_position(LogicalPosition::new(x, BAR_HEIGHT));
-            let _ = wv.set_size(body);
+            if label == active {
+                // WebView2 can keep a stale viewport for a webview that was parked off-screen or
+                // moved between monitors with different scaling, so full-screen overlays inside
+                // the page (OneDrive's file preview) come out cut short. A one-pixel nudge makes it
+                // re-measure, and a resize event tells the page to lay itself out again.
+                let _ = wv.set_size(LogicalSize::new(body.width, body.height - 1.0));
+                let _ = wv.set_size(body);
+                let _ = wv.eval("window.dispatchEvent(new Event('resize'))");
+            } else {
+                let _ = wv.set_size(body);
+            }
         }
     }
 }
